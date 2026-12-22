@@ -1,0 +1,14 @@
+.gradle/
+/build/
+/foundation/build/
+/components/build/
+/promptkit/build/
+.idea/
+*.iml
+local.properties
+.DS_Store
+*.hprof
+.kotlin/
+kotlin-js-store/
+captures/
+.cxx/
