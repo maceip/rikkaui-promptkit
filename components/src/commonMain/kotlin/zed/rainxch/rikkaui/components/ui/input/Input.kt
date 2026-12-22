@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -45,6 +46,8 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -200,6 +203,12 @@ public fun Input(
     showCharCount: Boolean = false,
     colors: InputColorValues = InputDefaults.colors(),
     shape: Shape = RikkaTheme.shapes.md,
+    cursorColor: Color = Color.Unspecified,
+    minHeight: Dp = 40.dp,
+    contentPadding: PaddingValues? = null,
+    showClearWhenEmpty: Boolean = false,
+    clearButtonModifier: Modifier = Modifier,
+    clearContentDescription: String = "Clear input",
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -288,9 +297,15 @@ public fun Input(
             ).merge(style)
 
     val placeholderStyle =
-        RikkaTheme.typography.p.merge(
-            TextStyle(color = colors.placeholder),
-        )
+        RikkaTheme.typography.p
+            .merge(TextStyle(color = colors.placeholder))
+            .merge(
+                TextStyle(
+                    fontSize = textStyle.fontSize,
+                    lineHeight = textStyle.lineHeight,
+                    fontFamily = textStyle.fontFamily,
+                ),
+            )
 
     val countStyle =
         RikkaTheme.typography.small.merge(
@@ -314,6 +329,8 @@ public fun Input(
 
     val ringColor = colors.ring
     val inputBgColor = colors.background
+    val resolvedCursorColor = if (cursorColor != Color.Unspecified) cursorColor else colors.text
+    val resolvedPadding = contentPadding ?: PaddingValues(horizontal = spacing.md, vertical = spacing.sm)
     val density = LocalDensity.current
 
     BasicTextField(
@@ -322,7 +339,7 @@ public fun Input(
         modifier =
             modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 40.dp)
+                .defaultMinSize(minHeight = minHeight)
                 .then(semanticsModifier),
         enabled = enabled,
         readOnly = readOnly,
@@ -332,7 +349,7 @@ public fun Input(
         keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
         interactionSource = interactionSource,
-        cursorBrush = SolidColor(colors.text),
+        cursorBrush = SolidColor(resolvedCursorColor),
         decorationBox = { innerTextField ->
             Box(
                 modifier =
@@ -393,10 +410,8 @@ public fun Input(
                         ).border(1.dp, borderColor, shape)
                         .background(inputBgColor, shape)
                         .clip(shape)
-                        .padding(
-                            horizontal = spacing.md,
-                            vertical = spacing.sm,
-                        ).then(
+                        .padding(resolvedPadding)
+                        .then(
                             if (!enabled) {
                                 Modifier.background(
                                     colors.disabledBackground,
@@ -435,6 +450,8 @@ public fun Input(
                             BasicText(
                                 text = placeholder,
                                 style = placeholderStyle,
+                                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         innerTextField()
@@ -452,16 +469,15 @@ public fun Input(
                     // ─── Trailing icon / clear button ─
                     val showClear =
                         clearable &&
-                            value.isNotEmpty() &&
+                            (value.isNotEmpty() || showClearWhenEmpty) &&
                             enabled &&
                             !readOnly
                     if (showClear) {
                         Spacer(Modifier.width(spacing.sm))
                         Box(
                             modifier =
-                                Modifier
-                                    .minTouchTarget()
-                                    .size(16.dp)
+                                clearButtonModifier
+                                    .size(20.dp)
                                     .clickable(
                                         interactionSource =
                                             remember {
@@ -480,6 +496,7 @@ public fun Input(
                         ) {
                             ClearIcon(
                                 tint = colors.placeholder,
+                                contentDescription = clearContentDescription,
                             )
                         }
                     } else if (trailingIcon != null) {
@@ -498,10 +515,13 @@ public fun Input(
 }
 
 @Composable
-private fun ClearIcon(tint: Color) {
+private fun ClearIcon(
+    tint: Color,
+    contentDescription: String = "Clear input",
+) {
     Icon(
         imageVector = RikkaIcons.X,
-        contentDescription = "Clear input",
+        contentDescription = contentDescription,
         size = IconSize.Sm,
         tint = tint,
     )

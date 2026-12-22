@@ -85,7 +85,13 @@ public fun Modifier.glassSurface(
         if (style.capability == GlassCapability.None) {
             return@composed Modifier
                 .then(if (layerBlock != null) Modifier.graphicsLayer(layerBlock) else Modifier)
-                .shadow(style.fallbackElevation, shape, clip = false)
+                .then(
+                    if (style.fallbackElevation > 0.dp) {
+                        Modifier.shadow(style.fallbackElevation, shape, clip = false)
+                    } else {
+                        Modifier
+                    },
+                )
                 .background(style.fallbackColor, shape)
                 .border(GlassDefaults.FallbackBorderWidth, style.fallbackBorderColor, shape)
         }

@@ -9,7 +9,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -21,11 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import zed.rainxch.rikkaui.components.ui.text.Text
 import zed.rainxch.rikkaui.components.ui.text.TextVariant
@@ -81,15 +88,14 @@ public enum class ToggleGroupAnimation {
 @Composable
 public fun ToggleGroup(
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier = modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(RikkaTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        content()
-    }
+        content = content,
+    )
 }
 
 // ─── ToggleGroupItem ───────────────────────────────────────
@@ -134,13 +140,20 @@ public fun ToggleGroupItem(
     label: String = "",
     selectedColor: Color = Color.Unspecified,
     unselectedColor: Color = Color.Unspecified,
+    enabled: Boolean = true,
+    selectedContainerColor: Color = Color.Unspecified,
+    unselectedContainerColor: Color = Color.Unspecified,
+    selectedBorderColor: Color = Color.Unspecified,
+    unselectedBorderColor: Color = Color.Unspecified,
+    shape: Shape? = null,
+    minHeight: Dp = Dp.Unspecified,
+    contentPadding: PaddingValues? = null,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val colors = RikkaTheme.colors
     val motion = RikkaTheme.motion
-    val shape = RikkaTheme.shapes.md
+    val resolvedShape = shape ?: RikkaTheme.shapes.md
 
     val resolved =
         resolveColors(
@@ -148,6 +161,10 @@ public fun ToggleGroupItem(
             selected = selected,
             selectedColorOverride = selectedColor,
             unselectedColorOverride = unselectedColor,
+            selectedContainerOverride = selectedContainerColor,
+            unselectedContainerOverride = unselectedContainerColor,
+            selectedBorderOverride = selectedBorderColor,
+            unselectedBorderOverride = unselectedBorderColor,
         )
 
     // ─── Resolve animation spec ───────────────────────────
@@ -166,37 +183,52 @@ public fun ToggleGroupItem(
 
     val backgroundModifier =
         if (resolved.background != Color.Transparent) {
-            Modifier.background(animatedBackground, shape)
+            Modifier.background(animatedBackground, resolvedShape)
         } else {
             Modifier
         }
 
     val borderModifier =
         if (resolved.border != Color.Transparent) {
-            Modifier.border(1.dp, resolved.border, shape)
+            Modifier.border(1.dp, resolved.border, resolvedShape)
         } else {
             Modifier
         }
 
+    val sizeModifier =
+        if (minHeight != Dp.Unspecified) {
+            Modifier.defaultMinSize(minHeight = minHeight)
+        } else {
+            Modifier.minTouchTarget()
+        }
+    val resolvedPadding =
+        contentPadding ?: PaddingValues(
+            horizontal = RikkaTheme.spacing.md,
+            vertical = RikkaTheme.spacing.sm,
+        )
+
     Box(
         modifier =
             modifier
-                .minTouchTarget()
-                .then(borderModifier)
+                .then(sizeModifier)
+                .clip(resolvedShape)
                 .then(backgroundModifier)
-                .clip(shape)
+                .then(borderModifier)
                 .graphicsLayer {
-                    alpha = if (isHovered && !selected) motion.hoverAlpha else 1f
+                    alpha = when {
+                        !enabled -> 0.5f
+                        isHovered && !selected -> motion.hoverAlpha
+                        else -> 1f
+                    }
                 }.selectable(
                     selected = selected,
+                    enabled = enabled,
                     interactionSource = interactionSource,
                     indication = null,
                     role = Role.RadioButton,
                     onClick = onClick,
-                ).padding(
-                    horizontal = RikkaTheme.spacing.md,
-                    vertical = RikkaTheme.spacing.sm,
-                ).semantics {
+                ).padding(resolvedPadding)
+                .semantics {
                     this.selected = selected
                     if (label.isNotEmpty()) {
                         contentDescription = label
@@ -212,29 +244,6 @@ public fun ToggleGroupItem(
 
 /**
  * Convenience overload of [ToggleGroupItem] that renders a text label.
- *
- * Equivalent to wrapping a [Text] composable inside the content lambda of the
- * generic [ToggleGroupItem] overload. The [text] value is also used as the
- * accessibility content description.
- *
- * ```
- * ToggleGroupItem(
- *     text = "Bold",
- *     selected = isBold,
- *     onClick = { toggleBold() },
- * )
- * ```
- *
- * @param text The label to display and use as accessibility description.
- * @param selected Whether this item is currently selected.
- * @param onClick Called when the user taps this item.
- * @param modifier Modifier applied to the item Box container.
- * @param variant Visual style -- [ToggleGroupVariant.Default] or [ToggleGroupVariant.Outline].
- *   Defaults to [ToggleGroupVariant.Default].
- * @param animation Color transition style -- [ToggleGroupAnimation.Spring], Tween, None.
- *   Defaults to [ToggleGroupAnimation.Spring].
- * @param selectedColor Override foreground color when selected. [Color.Unspecified] uses theme default.
- * @param unselectedColor Override foreground color when unselected. [Color.Unspecified] uses theme default.
  */
 @Composable
 public fun ToggleGroupItem(
@@ -246,6 +255,16 @@ public fun ToggleGroupItem(
     animation: ToggleGroupAnimation = ToggleGroupAnimation.Spring,
     selectedColor: Color = Color.Unspecified,
     unselectedColor: Color = Color.Unspecified,
+    enabled: Boolean = true,
+    selectedContainerColor: Color = Color.Unspecified,
+    unselectedContainerColor: Color = Color.Unspecified,
+    selectedBorderColor: Color = Color.Unspecified,
+    unselectedBorderColor: Color = Color.Unspecified,
+    shape: Shape? = null,
+    minHeight: Dp = Dp.Unspecified,
+    contentPadding: PaddingValues? = null,
+    textStyle: TextStyle? = null,
+    maxLines: Int = 1,
 ) {
     ToggleGroupItem(
         selected = selected,
@@ -256,10 +275,21 @@ public fun ToggleGroupItem(
         label = text,
         selectedColor = selectedColor,
         unselectedColor = unselectedColor,
+        enabled = enabled,
+        selectedContainerColor = selectedContainerColor,
+        unselectedContainerColor = unselectedContainerColor,
+        selectedBorderColor = selectedBorderColor,
+        unselectedBorderColor = unselectedBorderColor,
+        shape = shape,
+        minHeight = minHeight,
+        contentPadding = contentPadding,
     ) {
         Text(
             text = text,
             variant = TextVariant.Small,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            style = textStyle ?: RikkaTheme.typography.small,
         )
     }
 }
@@ -278,6 +308,10 @@ private fun resolveColors(
     selected: Boolean,
     selectedColorOverride: Color = Color.Unspecified,
     unselectedColorOverride: Color = Color.Unspecified,
+    selectedContainerOverride: Color = Color.Unspecified,
+    unselectedContainerOverride: Color = Color.Unspecified,
+    selectedBorderOverride: Color = Color.Unspecified,
+    unselectedBorderOverride: Color = Color.Unspecified,
 ): ToggleGroupColors {
     val colors = RikkaTheme.colors
 
@@ -300,25 +334,27 @@ private fun resolveColors(
             }
         }
 
-    return when (variant) {
-        ToggleGroupVariant.Default -> {
-            ToggleGroupColors(
-                background =
-                    if (selected) colors.muted else Color.Transparent,
-                foreground = baseForeground,
-                border = Color.Transparent,
-            )
+    val baseBackground =
+        when {
+            selected && selectedContainerOverride != Color.Unspecified -> selectedContainerOverride
+            !selected && unselectedContainerOverride != Color.Unspecified -> unselectedContainerOverride
+            selected -> colors.muted
+            else -> Color.Transparent
         }
 
-        ToggleGroupVariant.Outline -> {
-            ToggleGroupColors(
-                background =
-                    if (selected) colors.muted else Color.Transparent,
-                foreground = baseForeground,
-                border = colors.border,
-            )
+    val baseBorder =
+        when {
+            selected && selectedBorderOverride != Color.Unspecified -> selectedBorderOverride
+            !selected && unselectedBorderOverride != Color.Unspecified -> unselectedBorderOverride
+            variant == ToggleGroupVariant.Outline -> colors.border
+            else -> Color.Transparent
         }
-    }
+
+    return ToggleGroupColors(
+        background = baseBackground,
+        foreground = baseForeground,
+        border = baseBorder,
+    )
 }
 
 // ─── Internal: Animation Spec Resolution ──────────────────

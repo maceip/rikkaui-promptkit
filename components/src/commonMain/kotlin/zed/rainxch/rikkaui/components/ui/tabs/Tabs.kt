@@ -12,14 +12,19 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,12 +33,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import zed.rainxch.rikkaui.components.ui.text.Text
@@ -74,23 +82,36 @@ public enum class TabAnimation {
 @Composable
 public fun TabList(
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    containerColor: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
+    shape: Shape? = null,
+    contentPadding: PaddingValues? = null,
+    itemSpacing: Dp? = null,
+    content: @Composable RowScope.() -> Unit,
 ) {
-    val shape = RikkaTheme.shapes.md
+    val resolvedShape = shape ?: RikkaTheme.shapes.md
+    val resolvedBg = if (containerColor != Color.Unspecified) containerColor else RikkaTheme.colors.muted
+    val resolvedPadding = contentPadding ?: PaddingValues(RikkaTheme.spacing.xs)
+    val resolvedSpacing = itemSpacing ?: RikkaTheme.spacing.xs
 
     Row(
         modifier =
             modifier
                 .semantics { isTraversalGroup = true }
-                .background(RikkaTheme.colors.muted, shape)
-                .clip(shape)
-                .padding(RikkaTheme.spacing.xs),
-        horizontalArrangement =
-            Arrangement.spacedBy(RikkaTheme.spacing.xs),
+                .clip(resolvedShape)
+                .background(resolvedBg, resolvedShape)
+                .then(
+                    if (borderColor != Color.Unspecified && borderColor != Color.Transparent) {
+                        Modifier.border(1.dp, borderColor, resolvedShape)
+                    } else {
+                        Modifier
+                    },
+                ).padding(resolvedPadding)
+                .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(resolvedSpacing),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        content()
-    }
+        content = content,
+    )
 }
 
 // ─── Tab ───────────────────────────────────────────────────
@@ -132,12 +153,19 @@ public fun Tab(
     inactiveColor: Color = Color.Unspecified,
     activeBackground: Color = Color.Unspecified,
     inactiveBackground: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
+    shape: Shape? = null,
+    selectedElevation: Dp = if (animation == TabAnimation.None) 0.dp else 1.dp,
+    minHeight: Dp = Dp.Unspecified,
+    contentPadding: PaddingValues? = null,
+    textStyle: TextStyle? = null,
+    maxLines: Int = 1,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val colors = RikkaTheme.colors
     val motion = RikkaTheme.motion
-    val shape = RikkaTheme.shapes.sm
+    val resolvedShape = shape ?: RikkaTheme.shapes.sm
 
     // ─── Resolve color targets ────────────────────────────
     val resolvedActiveColor =
@@ -179,28 +207,49 @@ public fun Tab(
     )
 
     val shadowElevation by animateDpAsState(
-        targetValue = if (selected) 1.dp else 0.dp,
+        targetValue = if (selected) selectedElevation else 0.dp,
         animationSpec = dpAnimSpec,
     )
+
+    val sizeModifier =
+        if (minHeight != Dp.Unspecified) {
+            Modifier.defaultMinSize(minHeight = minHeight)
+        } else {
+            Modifier.minTouchTarget()
+        }
+    val resolvedPadding =
+        contentPadding ?: PaddingValues(
+            horizontal = RikkaTheme.spacing.md,
+            vertical = RikkaTheme.spacing.sm,
+        )
 
     Box(
         modifier =
             modifier
-                .minTouchTarget()
-                .shadow(shadowElevation, shape)
-                .background(backgroundColor, shape)
-                .clip(shape)
-                .graphicsLayer {
+                .then(sizeModifier)
+                .then(
+                    if (shadowElevation > 0.dp) {
+                        Modifier.shadow(shadowElevation, resolvedShape)
+                    } else {
+                        Modifier
+                    },
+                ).clip(resolvedShape)
+                .background(backgroundColor, resolvedShape)
+                .then(
+                    if (borderColor != Color.Unspecified && borderColor != Color.Transparent) {
+                        Modifier.border(1.dp, borderColor, resolvedShape)
+                    } else {
+                        Modifier
+                    },
+                ).graphicsLayer {
                     alpha = if (isHovered && !selected) motion.hoverAlpha else 1f
                 }.clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     role = Role.Tab,
                     onClick = onClick,
-                ).padding(
-                    horizontal = RikkaTheme.spacing.md,
-                    vertical = RikkaTheme.spacing.sm,
-                ).semantics {
+                ).padding(resolvedPadding)
+                .semantics {
                     this.selected = selected
                     contentDescription = text
                 },
@@ -210,6 +259,9 @@ public fun Tab(
             text = text,
             variant = TextVariant.Small,
             color = textColor,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            style = textStyle ?: RikkaTheme.typography.small,
         )
     }
 }

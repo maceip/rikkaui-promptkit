@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +31,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -36,8 +41,12 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import zed.rainxch.rikkaui.components.ui.input.InputColorValues
+import zed.rainxch.rikkaui.components.ui.input.InputDefaults
 import zed.rainxch.rikkaui.foundation.RikkaTheme
 
 // ─── Animation ──────────────────────────────────────────────
@@ -112,24 +121,31 @@ public fun Textarea(
     animation: TextareaAnimation = TextareaAnimation.Glow,
     maxLength: Int? = null,
     showCharCount: Boolean = false,
+    colors: InputColorValues = InputDefaults.colors(),
+    shape: Shape = RikkaTheme.shapes.md,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    cursorColor: Color = Color.Unspecified,
+    minHeight: Dp = 80.dp,
+    contentPadding: PaddingValues? = null,
+    containerModifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val colors = RikkaTheme.colors
+    val themeColors = RikkaTheme.colors
     val motion = RikkaTheme.motion
-    val shape = RikkaTheme.shapes.md
     val spacing = RikkaTheme.spacing
 
     // ─── Resolve border color & animation ─────────────────
-    val errorBorderColor = colors.destructive
+    val errorBorderColor = themeColors.destructive
     val targetBorderColor =
-        when {
-            !enabled -> colors.border.copy(alpha = 0.5f)
-            isError -> errorBorderColor
-            isFocused -> colors.ring
-            else -> colors.border
-        }
+        colors.borderColor(
+            focused = isFocused,
+            enabled = enabled,
+            isError = isError,
+            errorBorder = errorBorderColor,
+        )
 
     val borderColor =
         when (animation) {
@@ -197,17 +213,23 @@ public fun Textarea(
     val textStyle =
         RikkaTheme.typography.p
             .merge(
-                TextStyle(color = colors.onBackground),
+                TextStyle(color = colors.text),
             ).merge(style)
 
     val placeholderStyle =
-        RikkaTheme.typography.p.merge(
-            TextStyle(color = colors.onMuted),
-        )
+        RikkaTheme.typography.p
+            .merge(TextStyle(color = colors.placeholder))
+            .merge(
+                TextStyle(
+                    fontSize = textStyle.fontSize,
+                    lineHeight = textStyle.lineHeight,
+                    fontFamily = textStyle.fontFamily,
+                ),
+            )
 
     val countStyle =
         RikkaTheme.typography.small.merge(
-            TextStyle(color = colors.onMuted),
+            TextStyle(color = colors.placeholder),
         )
 
     // ─── Accessibility ─────────────────────────────────
@@ -226,16 +248,18 @@ public fun Textarea(
         }
 
     val ringColor = colors.ring
+    val resolvedCursorColor = if (cursorColor != Color.Unspecified) cursorColor else colors.text
+    val resolvedPadding = contentPadding ?: PaddingValues(horizontal = spacing.md, vertical = spacing.sm)
     val density = LocalDensity.current
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    val fieldContent: @Composable () -> Unit = {
         BasicTextField(
             value = value,
             onValueChange = effectiveOnValueChange,
             modifier =
-                Modifier
+                modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 80.dp)
+                    .defaultMinSize(minHeight = minHeight)
                     .then(semanticsModifier),
             enabled = enabled,
             readOnly = readOnly,
@@ -243,8 +267,10 @@ public fun Textarea(
             singleLine = false,
             minLines = minLines,
             maxLines = maxLines,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
             interactionSource = interactionSource,
-            cursorBrush = SolidColor(colors.onBackground),
+            cursorBrush = SolidColor(resolvedCursorColor),
             decorationBox = { innerTextField ->
                 Box(
                     modifier =
@@ -310,15 +336,11 @@ public fun Textarea(
                             ).border(1.dp, borderColor, shape)
                             .background(colors.background, shape)
                             .clip(shape)
-                            .padding(
-                                horizontal = spacing.md,
-                                vertical = spacing.sm,
-                            ).then(
+                            .padding(resolvedPadding)
+                            .then(
                                 if (!enabled) {
                                     Modifier.background(
-                                        colors.muted.copy(
-                                            alpha = 0.3f,
-                                        ),
+                                        colors.disabledBackground,
                                         shape,
                                     )
                                 } else {
@@ -333,15 +355,19 @@ public fun Textarea(
                         BasicText(
                             text = placeholder,
                             style = placeholderStyle,
+                            maxLines = maxLines,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     innerTextField()
                 }
             },
         )
+    }
 
-        // ─── Character count (below the textarea) ─────────
-        if (showCharCount && maxLength != null) {
+    if (showCharCount && maxLength != null) {
+        Column(modifier = containerModifier.fillMaxWidth()) {
+            fieldContent()
             Spacer(Modifier.height(spacing.xs))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -353,5 +379,7 @@ public fun Textarea(
                 )
             }
         }
+    } else {
+        fieldContent()
     }
 }

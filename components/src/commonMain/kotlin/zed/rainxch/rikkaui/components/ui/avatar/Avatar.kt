@@ -2,7 +2,9 @@ package zed.rainxch.rikkaui.components.ui.avatar
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,8 +109,13 @@ public fun Avatar(
     label: String? = null,
     containerColor: Color = Color.Unspecified,
     contentColor: Color = Color.Unspecified,
+    diameter: Dp? = null,
+    borderColor: Color = Color.Unspecified,
+    borderWidth: Dp = 1.dp,
+    content: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val resolved = resolveSizeValues(size)
+    val resolvedDiameter = diameter ?: resolved.diameter
     val shape = RikkaTheme.shapes.full
     val fill = if (containerColor.isSpecified) containerColor else RikkaTheme.colors.muted
     val glyph = if (contentColor.isSpecified) contentColor else RikkaTheme.colors.onMuted
@@ -166,14 +173,20 @@ public fun Avatar(
         modifier =
             modifier
                 .semantics { contentDescription = resolvedDescription }
-                .size(resolved.diameter)
+                .size(resolvedDiameter)
                 .graphicsLayer {
                     alpha = animAlpha
                     scaleX = animScale
                     scaleY = animScale
-                }.background(fill, shape)
-                .clip(shape)
+                }.clip(shape)
+                .background(fill, shape)
                 .then(
+                    if (borderColor.isSpecified && borderColor != Color.Transparent) {
+                        Modifier.border(borderWidth, borderColor, shape)
+                    } else {
+                        Modifier
+                    },
+                ).then(
                     if (statusColor != null) {
                         Modifier.drawBehind {
                             val dotRadius = this.size.width * 0.15f
@@ -194,11 +207,15 @@ public fun Avatar(
                 ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = fallback,
-            variant = resolved.textVariant,
-            color = glyph,
-        )
+        if (content != null) {
+            content()
+        } else {
+            Text(
+                text = fallback,
+                variant = resolved.textVariant,
+                color = glyph,
+            )
+        }
     }
 }
 

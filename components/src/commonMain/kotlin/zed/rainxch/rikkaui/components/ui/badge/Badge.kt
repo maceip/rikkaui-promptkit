@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -19,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import zed.rainxch.rikkaui.components.ui.text.Text
 import zed.rainxch.rikkaui.foundation.RikkaTheme
@@ -100,21 +103,30 @@ public fun Badge(
     animation: BadgeAnimation = BadgeAnimation.None,
     size: BadgeSize = BadgeSize.Default,
     label: String = "",
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
+    maxLines: Int = 1,
+    textStyle: TextStyle? = null,
+    contentPadding: PaddingValues? = null,
 ) {
     val resolved = resolveColors(variant)
+    val bgColor = if (containerColor != Color.Unspecified) containerColor else resolved.background
+    val fgColor = if (contentColor != Color.Unspecified) contentColor else resolved.foreground
+    val bColor = if (borderColor != Color.Unspecified) borderColor else resolved.border
     val sizeValues = resolveSizeValues(size)
     val shape = RikkaTheme.shapes.full
 
     val backgroundModifier =
-        if (resolved.background != Color.Transparent) {
-            Modifier.background(resolved.background, shape)
+        if (bgColor != Color.Transparent) {
+            Modifier.background(bgColor, shape)
         } else {
             Modifier
         }
 
     val borderModifier =
-        if (resolved.border != Color.Transparent) {
-            Modifier.border(1.dp, resolved.border, shape)
+        if (bColor != Color.Transparent) {
+            Modifier.border(1.dp, bColor, shape)
         } else {
             Modifier
         }
@@ -128,6 +140,11 @@ public fun Badge(
             Modifier
         }
 
+    val paddingValues = contentPadding ?: PaddingValues(
+        horizontal = sizeValues.horizontalPadding,
+        vertical = sizeValues.verticalPadding,
+    )
+
     Box(
         modifier =
             modifier
@@ -136,16 +153,16 @@ public fun Badge(
                 .then(borderModifier)
                 .then(backgroundModifier)
                 .clip(shape)
-                .padding(
-                    horizontal = sizeValues.horizontalPadding,
-                    vertical = sizeValues.verticalPadding,
-                ),
+                .padding(paddingValues),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = resolved.foreground,
+            color = fgColor,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
             style =
-                sizeValues.textStyle.merge(
+                textStyle ?: sizeValues.textStyle.merge(
                     TextStyle(
                         fontSize = sizeValues.textStyle.fontSize,
                         lineHeight = sizeValues.textStyle.lineHeight,
@@ -181,22 +198,27 @@ public fun Badge(
     animation: BadgeAnimation = BadgeAnimation.None,
     size: BadgeSize = BadgeSize.Default,
     label: String = "",
+    containerColor: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
+    contentPadding: PaddingValues? = null,
     content: @Composable () -> Unit,
 ) {
     val resolved = resolveColors(variant)
+    val bgColor = if (containerColor != Color.Unspecified) containerColor else resolved.background
+    val bColor = if (borderColor != Color.Unspecified) borderColor else resolved.border
     val sizeValues = resolveSizeValues(size)
     val shape = RikkaTheme.shapes.full
 
     val backgroundModifier =
-        if (resolved.background != Color.Transparent) {
-            Modifier.background(resolved.background, shape)
+        if (bgColor != Color.Transparent) {
+            Modifier.background(bgColor, shape)
         } else {
             Modifier
         }
 
     val borderModifier =
-        if (resolved.border != Color.Transparent) {
-            Modifier.border(1.dp, resolved.border, shape)
+        if (bColor != Color.Transparent) {
+            Modifier.border(1.dp, bColor, shape)
         } else {
             Modifier
         }
@@ -210,6 +232,11 @@ public fun Badge(
             Modifier
         }
 
+    val paddingValues = contentPadding ?: PaddingValues(
+        horizontal = sizeValues.horizontalPadding,
+        vertical = sizeValues.verticalPadding,
+    )
+
     Box(
         modifier =
             modifier
@@ -218,10 +245,8 @@ public fun Badge(
                 .then(borderModifier)
                 .then(backgroundModifier)
                 .clip(shape)
-                .padding(
-                    horizontal = sizeValues.horizontalPadding,
-                    vertical = sizeValues.verticalPadding,
-                ),
+                .padding(paddingValues),
+        contentAlignment = Alignment.Center,
     ) {
         content()
     }

@@ -118,19 +118,33 @@ public fun VoiceOrb(
     accent: Color = RikkaTheme.colors.primary,
     backdrop: GlassBackdrop = LocalGlassBackdrop.current,
     label: String = "",
+    shadowEnabled: Boolean = true,
 ) {
     val motion = RikkaTheme.motion
     val glass = RikkaTheme.glass
     val capability = LocalGlassCapability.current
     // Idle is a static badge on Agent home — breathing/spinning there keeps the
     // GPU warm and makes tab switches feel like the orb is still "catching up".
-    // Motion is reserved for live Listening / Speaking turns.
+    // Motion is reserved for live Listening / Speaking / Thinking turns.
     val animated =
         capability != GlassCapability.None && state != VoiceOrbState.Idle
 
-    val style = rememberGlassStyle(level = GlassLevel.Regular, tint = accent)
+    val baseStyle = rememberGlassStyle(level = GlassLevel.Regular, tint = accent)
+    val style =
+        if (shadowEnabled) {
+            baseStyle
+        } else {
+            baseStyle.copy(
+                tokens = baseStyle.tokens.copy(shadowRadius = 0.dp),
+                fallbackElevation = 0.dp,
+            )
+        }
 
-    val level = rememberSmoothedAmplitude(amplitude, active = state == VoiceOrbState.Listening)
+    val level =
+        rememberSmoothedAmplitude(
+            amplitude,
+            active = state == VoiceOrbState.Listening || state == VoiceOrbState.Speaking,
+        )
 
     val transition = rememberInfiniteTransition(label = "voiceOrb")
 

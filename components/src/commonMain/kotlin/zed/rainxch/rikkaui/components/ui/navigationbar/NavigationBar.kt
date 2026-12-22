@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -170,6 +172,8 @@ public fun RowScope.NavigationBarItem(
     layout: NavigationBarItemLayout = NavigationBarItemLayout.Stacked,
     iconSlotSize: Dp = 24.dp,
     showIndicator: Boolean = true,
+    inlinePadding: PaddingValues? = null,
+    inlineSpacing: Dp? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -327,7 +331,13 @@ public fun RowScope.NavigationBarItem(
             // Inline wraps icon *and* label, so the pill is a background on the
             // row rather than a sized box behind the icon: its width comes from
             // the content and needs no animation of its own.
-            NavigationBarItemLayout.Inline ->
+            NavigationBarItemLayout.Inline -> {
+                val resolvedInlinePadding =
+                    inlinePadding ?: PaddingValues(
+                        horizontal = RikkaTheme.spacing.md,
+                        vertical = RikkaTheme.spacing.sm,
+                    )
+                val resolvedInlineSpacing = inlineSpacing ?: RikkaTheme.spacing.sm
                 Row(
                     modifier =
                         Modifier
@@ -337,11 +347,8 @@ public fun RowScope.NavigationBarItem(
                             ).background(
                                 color = colors.muted.copy(alpha = hoverAlpha),
                                 shape = RikkaTheme.shapes.full,
-                            ).padding(
-                                horizontal = RikkaTheme.spacing.md,
-                                vertical = RikkaTheme.spacing.sm,
-                            ),
-                    horizontalArrangement = Arrangement.spacedBy(RikkaTheme.spacing.sm),
+                            ).padding(resolvedInlinePadding),
+                    horizontalArrangement = Arrangement.spacedBy(resolvedInlineSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -361,6 +368,7 @@ public fun RowScope.NavigationBarItem(
                         }
                     }
                 }
+            }
         }
     }
 }
@@ -409,6 +417,8 @@ public fun RowScope.NavigationBarItem(
     layout: NavigationBarItemLayout = NavigationBarItemLayout.Stacked,
     iconSize: IconSize = IconSize.Default,
     showIndicator: Boolean = true,
+    inlinePadding: PaddingValues? = null,
+    inlineSpacing: Dp? = null,
 ) {
     val colors = RikkaTheme.colors
     val motion = RikkaTheme.motion
@@ -460,6 +470,8 @@ public fun RowScope.NavigationBarItem(
                 text = label,
                 variant = TextVariant.Small,
                 color = labelColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         selectedIcon =
@@ -489,6 +501,8 @@ public fun RowScope.NavigationBarItem(
         layout = layout,
         iconSlotSize = iconSize.dp,
         showIndicator = showIndicator,
+        inlinePadding = inlinePadding,
+        inlineSpacing = inlineSpacing,
     )
 }
 

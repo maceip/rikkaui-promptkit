@@ -1,8 +1,15 @@
 package zed.rainxch.rikkaui.components.ui.progress
 
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +19,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -126,6 +136,62 @@ public fun Progress(
                         .height(height)
                         .clip(shapes.full)
                         .background(resolvedFillColor, shapes.full),
+            )
+        }
+    }
+}
+
+/**
+ * Horizontal indeterminate progress bar with continuous sweep animation and accessibility semantics.
+ */
+@Composable
+public fun IndeterminateProgress(
+    modifier: Modifier = Modifier,
+    trackColor: Color = Color.Unspecified,
+    fillColor: Color = Color.Unspecified,
+    height: Dp = 8.dp,
+    label: String = "",
+) {
+    val colors = RikkaTheme.colors
+    val resolvedTrackColor = if (trackColor != Color.Unspecified) trackColor else colors.muted
+    val resolvedFillColor = if (fillColor != Color.Unspecified) fillColor else colors.primary
+    val transition = rememberInfiniteTransition(label = "rikka_progress_indeterminate")
+    val sweep by transition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "rikka_progress_sweep",
+    )
+
+    Canvas(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(height)
+                .semantics(mergeDescendants = true) {
+                    progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                    stateDescription = if (label.isNotEmpty()) "$label: in progress" else "In progress"
+                },
+    ) {
+        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+        drawRoundRect(
+            color = resolvedTrackColor,
+            cornerRadius = radius,
+        )
+        val segWidth = size.width * 0.34f
+        val rawLeft = sweep * size.width
+        val left = rawLeft.coerceIn(0f, size.width)
+        val right = (rawLeft + segWidth).coerceIn(0f, size.width)
+        val width = (right - left).coerceAtLeast(0f)
+        if (width > 1f) {
+            drawRoundRect(
+                color = resolvedFillColor,
+                topLeft = Offset(left, 0f),
+                size = Size(width, size.height),
+                cornerRadius = radius,
             )
         }
     }
