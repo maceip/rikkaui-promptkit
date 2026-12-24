@@ -156,19 +156,6 @@ public fun Card(
         animationSpec = animSpec,
     )
 
-    // ─── Hover elevation lift ────────────────────────────
-    val elevation = RikkaTheme.elevation
-    val hoverElevationBoost =
-        if (
-            hasAnimation &&
-            animation == CardAnimation.Hover &&
-            isHovered
-        ) {
-            elevation.low
-        } else {
-            0.dp
-        }
-
     // ─── Modifiers ───────────────────────────────────────
     val backgroundModifier =
         if (colors.background != Color.Transparent) {
@@ -184,10 +171,11 @@ public fun Card(
             Modifier
         }
 
-    val totalElevation = effectiveElevation + hoverElevationBoost
+    // Keep elevation stable instead of toggling Modifier.shadow(0.dp <-> low) on hover,
+    // which tears down and recreates the HWUI RenderNode mid-animation on Android.
     val shadowModifier =
-        if (totalElevation > 0.dp) {
-            Modifier.shadow(totalElevation, shape)
+        if (effectiveElevation > 0.dp) {
+            Modifier.shadow(effectiveElevation, shape, clip = false)
         } else {
             Modifier
         }

@@ -388,14 +388,9 @@ public fun Button(
         animationSpec = tween(motion.durationDefault),
     )
 
-    // ─── Shape morphing on press ────────────────────────
-    // Interpolate corner radius: resting → pressed shape.
-    // Uses the same spring as the scale animation for cohesion.
-    val shapeMorphProgress by animateFloatAsState(
-        targetValue = if (isPressed && isEffectivelyEnabled) 1f else 0f,
-        animationSpec = animationSpec ?: spring(),
-    )
-    val currentShape = lerpShape(restingShape, pressShape, shapeMorphProgress)
+    // Keep the clip/border shape stable during press animations so HWUI does not
+    // re-tessellate RenderNode outlines every frame while scaling in graphicsLayer.
+    val currentShape = restingShape
 
     // ─── Modifiers ──────────────────────────────────────
     // Always apply background — alpha=0 is invisible but ensures

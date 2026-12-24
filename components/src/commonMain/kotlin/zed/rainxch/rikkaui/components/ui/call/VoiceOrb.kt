@@ -118,7 +118,7 @@ public fun VoiceOrb(
     accent: Color = RikkaTheme.colors.primary,
     backdrop: GlassBackdrop = LocalGlassBackdrop.current,
     label: String = "",
-    shadowEnabled: Boolean = true,
+    shadowEnabled: Boolean = false,
 ) {
     val motion = RikkaTheme.motion
     val glass = RikkaTheme.glass

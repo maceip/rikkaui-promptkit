@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -129,6 +129,7 @@ public fun Textarea(
     minHeight: Dp = 80.dp,
     contentPadding: PaddingValues? = null,
     containerModifier: Modifier = Modifier,
+    showLabel: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -247,34 +248,52 @@ public fun Textarea(
             }
         }
 
+    val labelStyle =
+        RikkaTheme.typography.small.merge(
+            TextStyle(color = colors.placeholder),
+        )
+
     val ringColor = colors.ring
     val resolvedCursorColor = if (cursorColor != Color.Unspecified) cursorColor else colors.text
     val resolvedPadding = contentPadding ?: PaddingValues(horizontal = spacing.md, vertical = spacing.sm)
     val density = LocalDensity.current
 
-    val fieldContent: @Composable () -> Unit = {
-        BasicTextField(
-            value = value,
-            onValueChange = effectiveOnValueChange,
-            modifier =
-                modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = minHeight)
-                    .then(semanticsModifier),
-            enabled = enabled,
-            readOnly = readOnly,
-            textStyle = textStyle,
-            singleLine = false,
-            minLines = minLines,
-            maxLines = maxLines,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            interactionSource = interactionSource,
-            cursorBrush = SolidColor(resolvedCursorColor),
-            decorationBox = { innerTextField ->
+    BasicTextField(
+        value = value,
+        onValueChange = effectiveOnValueChange,
+        modifier =
+            containerModifier
+                .then(modifier)
+                .fillMaxWidth()
+                .then(semanticsModifier),
+        enabled = enabled,
+        readOnly = readOnly,
+        textStyle = textStyle,
+        singleLine = false,
+        minLines = minLines,
+        maxLines = maxLines,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(resolvedCursorColor),
+        decorationBox = { innerTextField ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                if (showLabel && label.isNotEmpty()) {
+                    BasicText(
+                        text = label,
+                        style = labelStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Box(
                     modifier =
                         Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = minHeight)
                             .then(
                                 if (glowSpread > 0.dp) {
                                     Modifier.drawBehind {
@@ -361,25 +380,18 @@ public fun Textarea(
                     }
                     innerTextField()
                 }
-            },
-        )
-    }
-
-    if (showCharCount && maxLength != null) {
-        Column(modifier = containerModifier.fillMaxWidth()) {
-            fieldContent()
-            Spacer(Modifier.height(spacing.xs))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Spacer(Modifier.weight(1f))
-                BasicText(
-                    text = "${value.length}/$maxLength",
-                    style = countStyle,
-                )
+                if (showCharCount && maxLength != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        BasicText(
+                            text = "${value.length}/$maxLength",
+                            style = countStyle,
+                        )
+                    }
+                }
             }
-        }
-    } else {
-        fieldContent()
-    }
+        },
+    )
 }

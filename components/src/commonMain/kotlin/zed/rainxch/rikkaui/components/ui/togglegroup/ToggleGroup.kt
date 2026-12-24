@@ -171,8 +171,23 @@ public fun ToggleGroupItem(
     val colorAnimSpec: AnimationSpec<Color> = resolveAnimSpec(animation, motion)
 
     // ─── Animated colors (from theme motion tokens) ───────
+    // Avoid animating from/to Color.Transparent (#00000000), which interpolates
+    // through premultiplied black on Android HWUI; use alpha=0 of the active color.
+    val safeTargetBackground =
+        if (resolved.background == Color.Transparent) {
+            val base =
+                if (selectedContainerColor != Color.Unspecified && selectedContainerColor != Color.Transparent) {
+                    selectedContainerColor
+                } else {
+                    RikkaTheme.colors.muted
+                }
+            base.copy(alpha = 0f)
+        } else {
+            resolved.background
+        }
+
     val animatedBackground by animateColorAsState(
-        targetValue = resolved.background,
+        targetValue = safeTargetBackground,
         animationSpec = colorAnimSpec,
     )
 
@@ -181,12 +196,7 @@ public fun ToggleGroupItem(
         animationSpec = colorAnimSpec,
     )
 
-    val backgroundModifier =
-        if (resolved.background != Color.Transparent) {
-            Modifier.background(animatedBackground, resolvedShape)
-        } else {
-            Modifier
-        }
+    val backgroundModifier = Modifier.background(animatedBackground, resolvedShape)
 
     val borderModifier =
         if (resolved.border != Color.Transparent) {

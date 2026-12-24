@@ -10,7 +10,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -209,6 +211,7 @@ public fun Input(
     showClearWhenEmpty: Boolean = false,
     clearButtonModifier: Modifier = Modifier,
     clearContentDescription: String = "Clear input",
+    showLabel: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -327,6 +330,11 @@ public fun Input(
             }
         }
 
+    val labelStyle =
+        RikkaTheme.typography.small.merge(
+            TextStyle(color = colors.placeholder),
+        )
+
     val ringColor = colors.ring
     val inputBgColor = colors.background
     val resolvedCursorColor = if (cursorColor != Color.Unspecified) cursorColor else colors.text
@@ -339,7 +347,6 @@ public fun Input(
         modifier =
             modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = minHeight)
                 .then(semanticsModifier),
         enabled = enabled,
         readOnly = readOnly,
@@ -351,10 +358,24 @@ public fun Input(
         interactionSource = interactionSource,
         cursorBrush = SolidColor(resolvedCursorColor),
         decorationBox = { innerTextField ->
-            Box(
-                modifier =
-                    Modifier
-                        .then(
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                if (showLabel && label.isNotEmpty()) {
+                    BasicText(
+                        text = label,
+                        style = labelStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = minHeight)
+                            .then(
                             if (glowSpread > 0.dp) {
                                 Modifier.drawBehind {
                                     val spreadPx = glowSpread.toPx()
@@ -509,6 +530,7 @@ public fun Input(
                         )
                     }
                 }
+            }
             }
         },
     )

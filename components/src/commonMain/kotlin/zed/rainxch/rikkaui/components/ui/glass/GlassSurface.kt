@@ -98,6 +98,7 @@ public fun Modifier.glassSurface(
 
         var surfaceRootPos by remember { mutableStateOf(Offset.Zero) }
         val blurScratchLayer = rememberGraphicsLayer()
+        var lastBlurPx by remember { mutableStateOf(-1f) }
 
         val shadowElevation =
             if (tokens.shadowRadius > 0.dp) (tokens.shadowRadius * 0.4f).coerceAtMost(16.dp) else 0.dp
@@ -112,7 +113,7 @@ public fun Modifier.glassSurface(
             }
             .then(if (layerBlock != null) Modifier.graphicsLayer(layerBlock) else Modifier)
             .then(
-                if (shadowElevation > 0.dp) {
+                if (shadowElevation > 0.dp && style.shadowColor.alpha >= 0.99f) {
                     Modifier.shadow(
                         elevation = shadowElevation,
                         shape = shape,
@@ -135,12 +136,16 @@ public fun Modifier.glassSurface(
                     // 1. Live blurred backdrop sampling clipped to the surface outline.
                     clipPath(clipPath) {
                         if (backdrop !is EmptyGlassBackdrop && size.width >= 1f && size.height >= 1f) {
-                            blurScratchLayer.renderEffect =
-                                if (blurPx > 0.5f) {
-                                    BlurEffect(blurPx, blurPx, TileMode.Clamp)
-                                } else {
-                                    null
-                                }
+                            val effectiveBlurPx = if (blurPx > 0.5f) blurPx else 0f
+                            if (effectiveBlurPx != lastBlurPx) {
+                                lastBlurPx = effectiveBlurPx
+                                blurScratchLayer.renderEffect =
+                                    if (effectiveBlurPx > 0f) {
+                                        BlurEffect(effectiveBlurPx, effectiveBlurPx, TileMode.Clamp)
+                                    } else {
+                                        null
+                                    }
+                            }
                             blurScratchLayer.record {
                                 backdrop.drawInto(
                                     scope = this,

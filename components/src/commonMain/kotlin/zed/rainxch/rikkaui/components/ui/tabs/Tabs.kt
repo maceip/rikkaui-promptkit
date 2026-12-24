@@ -194,9 +194,15 @@ public fun Tab(
     val dpAnimSpec: AnimationSpec<Dp> = resolveAnimSpec(animation, motion)
 
     // ─── Animated colors ──────────────────────────────────
+    val safeInactiveBg =
+        if (resolvedInactiveBg == Color.Transparent) {
+            resolvedActiveBg.copy(alpha = 0f)
+        } else {
+            resolvedInactiveBg
+        }
     val backgroundColor by animateColorAsState(
         targetValue =
-            if (selected) resolvedActiveBg else resolvedInactiveBg,
+            if (selected) resolvedActiveBg else safeInactiveBg,
         animationSpec = colorAnimSpec,
     )
 
@@ -227,13 +233,14 @@ public fun Tab(
         modifier =
             modifier
                 .then(sizeModifier)
-                .then(
-                    if (shadowElevation > 0.dp) {
-                        Modifier.shadow(shadowElevation, resolvedShape)
-                    } else {
-                        Modifier
-                    },
-                ).clip(resolvedShape)
+                .graphicsLayer {
+                    if (selectedElevation > 0.dp) {
+                        this.shadowElevation = shadowElevation.toPx()
+                        this.shape = resolvedShape
+                        this.clip = false
+                    }
+                    alpha = if (isHovered && !selected) motion.hoverAlpha else 1f
+                }.clip(resolvedShape)
                 .background(backgroundColor, resolvedShape)
                 .then(
                     if (borderColor != Color.Unspecified && borderColor != Color.Transparent) {
@@ -241,9 +248,7 @@ public fun Tab(
                     } else {
                         Modifier
                     },
-                ).graphicsLayer {
-                    alpha = if (isHovered && !selected) motion.hoverAlpha else 1f
-                }.clickable(
+                ).clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     role = Role.Tab,
