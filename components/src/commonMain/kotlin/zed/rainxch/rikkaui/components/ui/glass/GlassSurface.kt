@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import zed.rainxch.rikkaui.foundation.LocalContentColor
 import zed.rainxch.rikkaui.foundation.LocalTextStyle
@@ -128,6 +130,8 @@ public fun Modifier.glassSurface(
             .drawWithContent {
                 val outline = shape.createOutline(size, layoutDirection, this)
                 val clipPath = outlineToPath(outline)
+                val recordDensity = Density(density, fontScale)
+                val recordSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
 
                 val drawGlassAndContent: DrawScope.() -> Unit = {
                     val press = pressFraction().coerceIn(0f, 1f)
@@ -146,7 +150,11 @@ public fun Modifier.glassSurface(
                                         null
                                     }
                             }
-                            blurScratchLayer.record {
+                            blurScratchLayer.record(
+                                density = recordDensity,
+                                layoutDirection = layoutDirection,
+                                size = recordSize,
+                            ) {
                                 backdrop.drawInto(
                                     scope = this,
                                     surfaceRootPosition = surfaceRootPos,
@@ -321,7 +329,11 @@ public fun Modifier.glassSurface(
                 }
 
                 if (exportedBackdrop != null && size.width >= 1f && size.height >= 1f) {
-                    exportedBackdrop.layer.record {
+                    exportedBackdrop.layer.record(
+                        density = recordDensity,
+                        layoutDirection = layoutDirection,
+                        size = recordSize,
+                    ) {
                         drawGlassAndContent()
                     }
                     exportedBackdrop.hasContent = true

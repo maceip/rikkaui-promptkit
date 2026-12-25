@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 
 /**
  * A recorded backdrop that glass surfaces sample from across Android, Desktop JVM, and iOS.
@@ -126,7 +128,13 @@ public fun Modifier.glassBackdropSource(backdrop: GlassLayerBackdrop): Modifier 
         }
         .drawWithContent {
             if (size.width >= 1f && size.height >= 1f) {
-                backdrop.layer.record {
+                val recordDensity = Density(density, fontScale)
+                val recordSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+                backdrop.layer.record(
+                    density = recordDensity,
+                    layoutDirection = layoutDirection,
+                    size = recordSize,
+                ) {
                     this@drawWithContent.drawContent()
                 }
                 backdrop.hasContent = true
